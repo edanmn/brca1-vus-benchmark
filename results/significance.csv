@@ -1,0 +1,6 @@
+subset,A,B,delta_auroc,ci_lo,ci_hi,significant_0.05
+VUS,AlphaMissense,Meta (GBDT),0.013,-0.025,0.049,no
+VUS,AlphaMissense,REVEL,0.108,0.034,0.187,yes
+VUS,AlphaMissense,CADD,0.1,0.033,0.169,yes
+VUS,ESM-2,REVEL,0.104,0.024,0.188,yes
+VUS,Meta (GBDT),REVEL,0.095,0.02,0.169,yes

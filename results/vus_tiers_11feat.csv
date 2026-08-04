@@ -1,0 +1,6 @@
+tier,count
+likely_benign_lean,861
+benign_supporting,604
+uncertain,219
+pathogenic_supporting,137
+likely_pathogenic_lean,83

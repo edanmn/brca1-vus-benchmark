@@ -1,0 +1,15 @@
+subset,predictor,n,spearman_vs_HDR,auroc_vs_HDR
+all_heldout,Meta-classifier,635,-0.096,0.661
+all_heldout,AlphaMissense,635,-0.15,0.667
+all_heldout,ESM-2,635,-0.15,0.677
+all_heldout,REVEL,635,-0.141,0.606
+all_heldout,CADD,635,-0.108,0.653
+all_heldout,SIFT,635,-0.134,0.604
+all_heldout,PolyPhen-2,635,-0.041,0.612
+VUS,Meta-classifier,288,-0.037,0.6
+VUS,AlphaMissense,288,-0.08,0.616
+VUS,ESM-2,288,-0.068,0.676
+VUS,REVEL,288,-0.082,0.544
+VUS,CADD,288,-0.055,0.628
+VUS,SIFT,288,-0.065,0.582
+VUS,PolyPhen-2,288,0.016,0.571

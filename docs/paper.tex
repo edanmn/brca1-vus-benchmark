@@ -1,0 +1,376 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{ragged2e}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\columnsep}{0.28in}
+\setlength{\parindent}{1.1em}
+\emergencystretch=1.2em  % absorb minor two-column overfulls cleanly
+\renewcommand{\arraystretch}{1.12}
+
+% italic gene name shortcut
+\newcommand{\gene}[1]{\textit{#1}}
+
+\begin{document}
+
+% ---- full-width title + abstract across both columns ----
+\twocolumn[
+\begin{@twocolumnfalse}
+\begin{center}
+{\LARGE\bfseries Functionally Grounded Evaluation of Machine-Learning Predictors for Reclassifying \textit{BRCA1} Missense Variants of Uncertain Significance\par}
+\vspace{0.9em}
+{\normalsize\textbf{Author:} Rishik Kondadadi \quad \textbf{Affiliation:} Eastview High School, Apple Valley, MN, USA\par}
+\end{center}
+\vspace{0.6em}
+\begin{quotation}
+\noindent\small\textbf{Abstract.} Variants of uncertain significance (VUS) are the dominant outcome of clinical \gene{BRCA1} sequencing, yet the computational predictors used to triage them are almost always benchmarked against the same clinical databases that helped train them, producing optimistic and circular performance estimates. We assemble a reproducible pipeline that annotates all 6{,}350 \gene{BRCA1} missense single-nucleotide variants (SNVs) in ClinVar with population-frequency features from gnomAD, four established pathogenicity predictors (REVEL, CADD, PolyPhen-2, SIFT), evolutionary conservation, a zero-shot protein language model score (ESM-2), and AlphaMissense. We train a calibrated gradient-boosted meta-classifier on 359 high-confidence ClinVar labels and evaluate every predictor against two orthogonal ground truths: saturation genome editing (SGE) and homology-directed repair (HDR) functional assays that are independent of ClinVar. Under conventional ClinVar cross-validation, the meta-classifier attains a near-ceiling AUROC of 0.99. On a held-out functional test set that excludes its own training variants, however, discrimination falls to 0.88 overall and to 0.79 on VUS for SGE, and to only 0.60--0.68 on a second, independent HDR assay, quantifying the inflation directly. Against SGE, two findings hold under paired significance tests: modern deep-learning predictors (AlphaMissense, ESM-2) significantly outperform the classical tools on VUS (AlphaMissense versus REVEL: AUROC gain 0.11, cluster-bootstrap 95\% CI 0.04--0.18), and ensembling yields no benefit---AlphaMissense alone is statistically equivalent to the eleven-feature meta-classifier (two one-sided tests, 0.05 AUROC margin), and a linear meta-model matches a gradient-boosted one. The second, HDR assay tempers the first finding, however: there all predictors are only weakly informative and only ESM-2 clearly leads, showing that predictor rankings are assay-dependent. We release calibrated, abstention-aware probabilities for 1{,}904 \gene{BRCA1} VUS, while cautioning that these results are established on a functionally enriched subset of a single gene. Our findings argue that functional grounding and leakage-free, multi-assay evaluation---rather than circular self-consistency or ensembling for its own sake---should govern how computational evidence is weighed in variant interpretation.
+\vspace{0.8em}
+\end{quotation}
+\end{@twocolumnfalse}
+]
+
+\section{Introduction}
+
+Clinical sequencing of the tumor-suppressor gene \gene{BRCA1} routinely returns missense substitutions whose consequences cannot be resolved from existing evidence. These variants of uncertain significance (VUS) constitute the majority of missense entries for the gene in ClinVar and place a persistent burden on clinical decision-making: a laboratory that observes a VUS in a patient cannot responsibly translate it into management. Reducing this pool of uncertainty is therefore an active area of research, and computational predictors of variant effect are one of the principal tools brought to bear on it.
+
+The difficulty is that computational evidence is easy to overstate. Most missense predictors are trained, directly or indirectly, on curated pathogenic and benign variants drawn from the same clinical repositories against which they are subsequently evaluated. The resulting overlap between training and evaluation data---termed circularity---produces performance estimates that do not transfer to genuinely unseen variants, and it disproportionately flatters accuracy on the well-characterized variants that need prediction least. VUS, by definition, are the variants for which independent evidence is scarcest and for which predictor reliability is least well established.
+
+This paper addresses that gap. Rather than asking how well predictors agree with ClinVar, we ask how well they agree with direct, experimental measurements of \gene{BRCA1} function that are independent of ClinVar. Two multiplexed functional assays provide such measurements for thousands of \gene{BRCA1} SNVs: high-throughput saturation genome editing (SGE) and, as an independent replication, a homology-directed repair (HDR) assay that uses a different mechanism in a different laboratory. Using these as orthogonal ground truths, we evaluate both individual predictors and a calibrated meta-classifier, with particular attention to the subset of variants currently classified as VUS and to the subset on which established tools disagree, and we test whether our conclusions replicate across the two assays.
+
+Our contributions are as follows.
+
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item We build a fully reproducible annotation and modeling pipeline for all \gene{BRCA1} missense SNVs in ClinVar, integrating population-frequency, conservation, classical-predictor, protein-language-model, and AlphaMissense features.
+\item We train and calibrate a gradient-boosted meta-classifier and benchmark it, alongside seven individual predictors, against two independent functional assays (SGE and HDR) that were not used in training.
+\item We quantify the gap between circular (ClinVar) and non-circular (functional) evaluation, and we show that this gap is large.
+\item We demonstrate, with leakage-free evaluation and paired significance tests, that contemporary deep-learning predictors significantly outperform classical tools on SGE-validated VUS and that ensembling adds no significant benefit beyond the best single modern predictor---but we also show, using the second assay, that this deep-learning advantage is assay-dependent and does not fully replicate, so that no predictor is robustly reliable on VUS.
+\item We release calibrated, abstention-aware pathogenicity probabilities for 1{,}904 \gene{BRCA1} VUS.
+\end{itemize}
+
+The remainder of the paper is organized as follows. Section~\ref{sec:bg} reviews the data sources, evidence framework, and predictors on which we build. Section~\ref{sec:prob} states the prediction and evaluation problem formally. Section~\ref{sec:method} describes the methodology, and Section~\ref{sec:arch} the pipeline architecture. Section~\ref{sec:setup} details the experimental setup. Section~\ref{sec:results} reports results, Section~\ref{sec:disc} interprets them, and Sections~\ref{sec:lim} and~\ref{sec:future} discuss limitations and future work before Section~\ref{sec:conc} concludes.
+
+\section{Background and Related Work}\label{sec:bg}
+
+\subsection{Clinical variant databases}
+ClinVar aggregates submitted interpretations of genetic variants and assigns each a clinical significance---pathogenic, likely pathogenic, uncertain significance, likely benign, or benign---together with a review status that reflects the strength and concordance of the supporting submissions (Landrum et al., 2018). For \gene{BRCA1}, many entries are curated by a ClinGen expert panel (Rehm et al., 2015), providing a subset of high-confidence labels. gnomAD reports allele frequencies aggregated across large, ancestrally diverse population cohorts (Chen et al., 2024); high population frequency is strong evidence against a role in a rare, highly penetrant disorder.
+
+\subsection{The ACMG/AMP evidence framework}
+Variant interpretation is commonly framed within the ACMG/AMP guidelines (Richards et al., 2015), which combine evidence codes of varying strength. Computational predictions contribute supporting evidence toward pathogenic (PP3) or benign (BP4) classifications, and their strength has since been calibrated on validation data (Pejaver et al., 2022). Population frequency contributes stand-alone or strong benign evidence (BA1, BS1), while experimental demonstration of a functional effect contributes strong pathogenic or benign evidence (PS3, BS3). Our modeling targets and abstention tiers are designed to map onto this framework.
+
+\subsection{Missense pathogenicity predictors}
+We consider seven predictors spanning three generations. REVEL is an ensemble meta-predictor combining thirteen component scores and is the primary computational tool recommended under current guidance (Ioannidis et al., 2016). CADD scores variants by predicted deleteriousness relative to the genome (Kircher et al., 2014; Rentzsch et al., 2019). PolyPhen-2 (Adzhubei et al., 2010) and SIFT (Ng and Henikoff, 2003) are earlier, widely cited tools. AlphaMissense is a recent deep-learning classifier trained with weak labels derived from population frequency and structural context (Cheng et al., 2023). ESM-2 is a protein language model whose masked-token likelihoods yield a zero-shot estimate of variant tolerance without task-specific supervision (Lin et al., 2023). We additionally include evolutionary conservation scores (phyloP and phastCons). We did not include BayesDel because AlphaMissense, which employs a similar deep-learning architecture with protein structural context, supersedes it as the current state-of-the-art single predictor and was the strongest individual tool observed in preliminary evaluation.
+
+\subsection{Multiplexed functional assays and circularity}
+Multiplexed assays of variant effect measure the functional consequences of many variants in parallel. For \gene{BRCA1}, saturation genome editing in a haploid cell line yields function scores for nearly all possible SNVs across the essential regions of the gene, classifying each variant as functional, intermediate, or loss-of-function (Findlay et al., 2018). Because these measurements are experimental and independent of clinical databases, they offer an evaluation target that avoids the circularity that arises when predictors are assessed against the labels used to train them (Grimm et al., 2015). We use SGE function scores in exactly this role.
+
+\section{Problem Statement}\label{sec:prob}
+
+We consider the binary discrimination of pathogenic from benign \gene{BRCA1} missense SNVs and its application to VUS reclassification, under two evaluation regimes.
+
+Let each variant $v$ be described by a feature vector $x_v \in \mathbb{R}^d$ derived from population-frequency, conservation, and predictor annotations. A classifier $f$ produces a calibrated probability $\hat{p}_v = f(x_v) \in [0,1]$ that $v$ is pathogenic. We seek $f$ that (i) discriminates accurately, (ii) is well calibrated so that $\hat{p}_v$ can be interpreted as evidence strength, and (iii) supports principled abstention on genuinely ambiguous variants rather than forcing a call.
+
+The central methodological requirement concerns evaluation. Training labels are drawn from ClinVar, which is not independent of most predictors in $x_v$. We therefore distinguish \emph{circular evaluation}, cross-validated discrimination against held-out ClinVar labels, from \emph{non-circular evaluation}, discrimination against SGE function scores, which are independent of ClinVar and of the predictors. We report both and treat the non-circular estimate as the primary measure of real-world utility, with particular emphasis on two hard subsets: variants currently labeled VUS, and variants on which established predictors disagree.
+
+\section{Methodology}\label{sec:method}
+
+\subsection{Variant set and labels}
+We parsed the GRCh38 ClinVar release dated 2026-07-20 and retained records annotated to \gene{BRCA1}, yielding 15{,}301 variants. Restricting to single-nucleotide missense variants produced 6{,}350 SNVs, the study cohort. Each variant's clinical significance was mapped to one of four groups---pathogenic (including likely pathogenic), benign (including likely benign), VUS, or other (conflicting or non-interpretable)---and each ClinVar review status was mapped to its standard star rating.
+
+For training, we used only high-confidence labels: missense SNVs with at least two review stars and an unambiguous pathogenic or benign classification. This produced 359 labeled variants (160 pathogenic, 199 benign). The 1{,}904 VUS constitute the reclassification targets. Table~\ref{tab:cohort} summarizes the cohort.
+
+\begin{table}[t]
+\centering\small
+\caption{Composition of the \gene{BRCA1} missense-SNV cohort.}
+\label{tab:cohort}
+\begin{tabular}{lrr}
+\toprule
+Class & All missense & $\geq$2 stars \\
+\midrule
+Pathogenic / likely pathogenic & 226 & 160 \\
+Benign / likely benign & 482 & 199 \\
+Uncertain significance (VUS) & 1{,}904 & 697 \\
+Other (conflicting / non-interp.) & 3{,}738 & 1 \\
+\midrule
+\textbf{Total} & \textbf{6{,}350} & \textbf{1{,}057} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Feature acquisition}
+Each variant was annotated with eleven features grouped into four families; coverage is reported in Table~\ref{tab:features}.
+
+\emph{Population frequency (gnomAD v4).} Global allele frequency, population-maximum allele frequency, and homozygote count were retrieved via the gnomAD GraphQL API. Of the 6{,}350 cohort variants, 1{,}988 were observed in gnomAD; the remaining variants were assigned zero frequency, because absence from a large reference cohort is itself evidence of rarity. Allele frequencies were $\log_{10}$-transformed, and homozygote counts were transformed as $\log_{10}(n+1)$.
+
+\emph{Classical predictors.} CADD (v1.7, PHRED-scaled) was obtained by remote tabix query; REVEL (v1.3) by download and region filtering; SIFT and PolyPhen-2 from the Ensembl VEP REST API using the MANE Select transcript ENST00000357654 (Morales et al., 2022). SIFT scores were reoriented as $1-\text{SIFT}$ so that higher values indicate greater predicted damage.
+
+\emph{Conservation.} phyloP and phastCons (100-way) scores were read directly from UCSC bigWig tracks over the \gene{BRCA1} locus.
+
+\emph{Deep-learning predictors.} AlphaMissense pathogenicity scores were obtained by download, indexing, and region slicing. The ESM-2 score is described in Section~\ref{sec:esm}.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Feature sources and coverage over 6{,}350 missense SNVs. The gnomAD entry is observed\,/\,total; variants absent from gnomAD are imputed as zero-frequency.}
+\label{tab:features}
+\begin{tabular}{p{2.75cm}p{1.95cm}r}
+\toprule
+Feature & Source & Non-missing \\
+\midrule
+AF / popmax AF / hom.\ count & gnomAD v4 & 1{,}988\,/\,6{,}350 \\
+CADD (PHRED) & CADD v1.7 & 6{,}350 \\
+REVEL & REVEL v1.3 & 6{,}349 \\
+SIFT, PolyPhen-2 & Ensembl VEP & 6{,}290 \\
+phyloP100, phastCons100 & UCSC bigWig & 6{,}350 \\
+ESM-2 log-likelihood ratio & ESM-2 (650M) & 6{,}290 \\
+AlphaMissense & AlphaMissense & 6{,}290 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Zero-shot ESM-2 scoring}\label{sec:esm}
+We scored each missense substitution with the ESM-2 650M-parameter protein language model using the wild-type-marginals approximation. The canonical \gene{BRCA1} protein sequence (UniProt P38398; 1{,}863 residues) exceeds the model's context window, so we tiled it into three overlapping windows and assigned each residue the log-probabilities from the window in which it was most central. For a substitution of wild-type residue $a$ by mutant residue $b$ at position $i$, the variant score is the log-likelihood ratio
+\begin{equation}
+\text{LLR}(i, a\!\rightarrow\! b) = \log P(b \mid \text{ctx}_i) - \log P(a \mid \text{ctx}_i),
+\end{equation}
+where more negative values indicate lower tolerance for the substitution. Variant-to-protein mapping (residue index and amino-acid change) was obtained from the Ensembl VEP MANE transcript; the wild-type residue matched the UniProt sequence for all 6{,}297 mapped variants, confirming correct alignment. We used the scalar LLR as a single feature rather than the model's high-dimensional embeddings, because the limited number of training labels would make embedding-based features prone to overfitting.
+
+\subsection{Meta-classifier and calibration}
+The meta-classifier is a histogram-based gradient-boosted decision tree, chosen for its native handling of missing values and insensitivity to feature scaling. It was wrapped in a Platt (sigmoid) calibration layer with internal cross-validation so that its outputs are interpretable as probabilities. Hyperparameters are listed in Table~\ref{tab:hyper}. Calibrated probabilities were partitioned into abstention-aware tiers for reporting: $\hat{p}\geq 0.90$ and $\hat{p}\geq 0.65$ lean pathogenic; $\hat{p}\leq 0.10$ and $\hat{p}\leq 0.35$ lean benign; the intermediate band is reported as uncertain rather than forced to a call. These thresholds are heuristic; we did not calibrate them to ACMG evidence strengths, and mapping the scores onto ACMG PP3/BP4 codes would require a local-posterior calibration (Pejaver et al., 2022) that we leave to future work.
+
+\begin{table}[t]
+\centering\small
+\caption{Meta-classifier hyperparameters.}
+\label{tab:hyper}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value \\
+\midrule
+Base estimator & Histogram GBDT \\
+Maximum depth & 3 \\
+Maximum iterations & 200 \\
+Learning rate & 0.05 \\
+L2 regularization & 1.0 \\
+Minimum samples per leaf & 10 \\
+Calibration & Sigmoid (Platt), 5-fold \\
+Random seed & 42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Functional ground truth and evaluation protocol}
+SGE function scores and their categorical classes (functional, intermediate, loss-of-function) were obtained from the Findlay et al.\ (2018) supplementary data. Because these data are reported in hg19 coordinates, we lifted them to GRCh38 using the dual-coordinate mapping present in the REVEL file, avoiding a separate liftover dependency. After mapping, 2{,}144 SGE variants aligned to GRCh38 positions (1{,}526 functional, 447 loss-of-function, 171 intermediate), of which 2{,}108 intersected our annotated cohort.
+
+For binary evaluation we scored loss-of-function against functional, yielding 1{,}937 evaluable variants (435 loss-of-function, 1{,}502 functional); intermediate-class variants were excluded for the primary analysis and re-introduced in a sensitivity test (Section~\ref{sec:results}). Because 177 of these variants (9.1\%) also belong to the meta-classifier's training set, evaluating the meta-classifier on the full set would leak training data into the test. We therefore report meta-classifier performance on a \emph{held-out} functional set that excludes all 359 training variants ($n=1{,}760$); individual predictors are scored on the same variants. We report AUROC and AUPRC on three subsets: all held-out variants; the 300 VUS, which by construction share no variants with the pathogenic/benign training set; and a hard subset ($n=641$) on which CADD and PolyPhen-2 disagree. We deliberately define the hard subset with two predictors that are not the focus of the disagreement analysis, so as not to bias any tool by conditioning on its own discordance. Comparisons between predictors use a cluster bootstrap that resamples genomic positions rather than individual variants (3{,}000 resamples), because multiple variants at the same position are not independent; we report 95\% confidence intervals on AUROC differences, and for the meta-versus-AlphaMissense comparison a two-one-sided-test (TOST) of equivalence with a pre-specified 0.05 AUROC margin. As a model-class control we additionally fit an $L_2$-regularized logistic-regression meta-model (median imputation, standardization) on the same features.
+
+\section{Pipeline Architecture}\label{sec:arch}
+The system is a linear, file-based pipeline in which each stage consumes the outputs of prior stages and writes an intermediate table, making every step independently inspectable and reproducible. The stages are: (1) ClinVar parsing and labeling; (2) gnomAD and CADD annotation; (3) SIFT and PolyPhen-2 retrieval; (4) feature-matrix assembly; (5) meta-classifier training and VUS scoring; (6) functional validation; (7) conservation annotation; (8) protein-level annotation; (9) ESM-2 scoring; and (10) expanded-feature retraining and ablation. Data flow from public sources through annotation into a single modeling matrix, then into training, calibration, and the two evaluation regimes (Figure~\ref{fig:pipeline}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{figures/fig1_pipeline.pdf}
+\caption{End-to-end annotation, training, and evaluation pipeline.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Experimental Setup}\label{sec:setup}
+Circular (ClinVar) evaluation used out-of-fold predictions from stratified five-fold cross-validation repeated twenty times with distinct partitions; the averaged out-of-fold probabilities were then scored. For every model, including the meta-classifier, we report AUROC with a 95\% bootstrap confidence interval (3{,}000 resamples over variants) and AUPRC, so that all intervals in Table~\ref{tab:cv} share one definition; the Brier score is additionally reported for calibration. Non-circular evaluation used the leakage-free SGE protocol of Section~\ref{sec:method}. The feature ablation added feature families cumulatively---base predictors and frequency, then conservation, then ESM-2, then AlphaMissense---and evaluated each configuration on the held-out functional set.
+
+Software versions were Python 3.14, scikit-learn 1.9, pandas 3.0, PyTorch 2.13 (Metal Performance Shaders backend), and Transformers 5.14. Data versions were ClinVar 2026-07-20, gnomAD v4, CADD v1.7, REVEL v1.3, AlphaMissense (hg38), ESM-2 650M, and UCSC 100-way phyloP and phastCons.
+
+\section{Results}\label{sec:results}
+
+\subsection{Circular evaluation overstates performance}
+Under ClinVar cross-validation, the meta-classifier attained a near-ceiling AUROC (0.994 for the eleven-feature model, 0.991 for the seven-feature model) and a Brier score of 0.027--0.030, exceeding every individual predictor (Table~\ref{tab:cv}). The strongest individual predictors on this metric were AlphaMissense (0.961), CADD (0.958), and ESM-2 (0.954). These near-ceiling values are characteristic of circular evaluation and, as Section~\ref{sec:noncirc} shows, do not survive an independent, leakage-free test.
+
+\begin{table}[t]
+\centering\small
+\caption{Discrimination against held-out ClinVar labels ($n=359$; circular). Meta-classifier scores are averaged out-of-fold; all intervals are 95\% bootstrap over variants.}
+\label{tab:cv}
+\begin{tabular}{lcc}
+\toprule
+Model & AUROC [95\% CI] & AUPRC \\
+\midrule
+Meta-classifier (11 feat.) & 0.994 [0.989--0.995] & 0.994 \\
+Meta-classifier (7 feat.) & 0.991 [0.988--0.993] & 0.992 \\
+AlphaMissense & 0.961 [0.939--0.981] & 0.965 \\
+CADD & 0.958 [0.937--0.977] & 0.941 \\
+ESM-2 & 0.954 [0.926--0.976] & 0.964 \\
+REVEL & 0.914 [0.878--0.946] & 0.915 \\
+SIFT & 0.888 [0.855--0.920] & 0.801 \\
+PolyPhen-2 & 0.684 [0.628--0.740] & 0.563 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Non-circular evaluation against functional ground truth}\label{sec:noncirc}
+On the held-out functional set ($n=1{,}760$, leakage-free), discrimination fell markedly for every method. The eleven-feature meta-classifier attained an AUROC of 0.880, compared with 0.994 under ClinVar cross-validation---a drop of more than 0.11 that quantifies the circular inflation directly (Figure~\ref{fig:roc}). On this leakage-free set the gradient-boosted meta-classifier no longer led: a linear logistic-regression meta-model (0.889) and AlphaMissense alone (0.887) were equal or better (Table~\ref{tab:big}). AUPRC, more informative at the 16.5\% loss-of-function prevalence, followed the same ordering.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_roc.pdf}
+\caption{Receiver operating characteristic curves for discriminating loss-of-function from functional variants under the SGE ground truth, on the leakage-free held-out set ($n=1{,}760$). Values in parentheses are AUROC.}
+\label{fig:roc}
+\end{figure}
+
+% ---- results table (single column, placed at its discussion) ----
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Leakage-free discrimination against SGE functional truth: AUROC (AUPRC in parentheses). Training variants are excluded from every subset. Subsets: all held-out variants ($n=1{,}760$), VUS ($n=300$), and the CADD/PolyPhen-2 disagreement subset ($n=641$). Chance AUROC $=0.5$.}
+\label{tab:big}
+\begin{tabular}{lccc}
+\toprule
+Method & All & VUS & Hard \\
+\midrule
+\multicolumn{4}{l}{\emph{Individual predictors}} \\
+AlphaMissense & 0.887 (.66) & \textbf{0.798} (.52) & 0.855 (.61) \\
+ESM-2 & 0.848 (.61) & 0.794 (.57) & 0.809 (.61) \\
+REVEL & 0.837 (.59) & 0.690 (.36) & 0.795 (.53) \\
+CADD & 0.801 (.44) & 0.698 (.37) & 0.769 (.45) \\
+SIFT & 0.738 (.28) & 0.693 (.27) & 0.662 (.28) \\
+phyloP100 & 0.651 (.30) & 0.606 (.31) & 0.631 (.33) \\
+PolyPhen-2 & 0.623 (.24) & 0.575 (.26) & 0.451 (.18) \\
+\midrule
+\multicolumn{4}{l}{\emph{Meta-classifiers (11 features)}} \\
+GBDT & 0.880 (.61) & 0.785 (.45) & \textbf{0.859} (.61) \\
+Logistic regression & \textbf{0.889} (.66) & 0.767 (.50) & 0.858 (.69) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Deep-learning predictors lead on VUS}
+The 300 VUS with SGE measurements are the most decision-relevant subset and are free of training leakage by construction. Here all methods weakened, but the ranking changed: the deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) led the classical tools, which clustered near 0.69. Cluster bootstrap tests that resample genomic positions---respecting the non-independence of variants that share a position---confirm that this gap is significant: AlphaMissense versus REVEL, AUROC gain 0.108 (95\% CI 0.038--0.183); AlphaMissense versus CADD, 0.100 (0.034--0.165); and the meta-classifier versus REVEL, 0.095 (0.026--0.173). By contrast, the eleven-feature meta-classifier (0.785) and AlphaMissense alone were statistically \emph{equivalent} within a pre-specified 0.05 AUROC margin (difference 0.013, two one-sided tests, 90\% CI $-$0.017 to 0.043; Table~\ref{tab:big}). At a usable operating point the practical precision on VUS is nonetheless modest (positive predictive value 0.30--0.37), reflecting the low positive prevalence. Ensembling therefore contributed no measurable benefit beyond the strongest single modern predictor.
+
+\subsection{Classical tools can degrade to chance on disagreement}
+To probe hard variants without biasing any tool by conditioning on its own discordance, we defined a hard subset as the 641 held-out variants on which CADD and PolyPhen-2 disagree, then evaluated all predictors on it. Here PolyPhen-2 fell below chance (AUROC 0.451), whereas the meta-classifier (0.859), AlphaMissense (0.855), ESM-2 (0.809), and REVEL (0.795) remained informative (Figure~\ref{fig:subsets}). This analysis required care: an earlier version conditioned on REVEL versus CADD disagreement and showed REVEL at AUROC 0.494 (chance level). That result was an artifact---selecting variants near a predictor's own decision threshold artificially deflates its performance by enriching for boundary cases where the predictor is inherently uncertain. The artifact vanished when we redefined the hard subset using two \emph{different} predictors (CADD and PolyPhen-2), neither of which is REVEL itself. This methodological point generalizes: evaluating any tool on a subset defined by its own discordance will spuriously underestimate performance. The robust conclusion is that on predictor-agnostic hard variants, the meta-classifier and the deep-learning predictors retain discrimination, while the weakest classical tool (PolyPhen-2) does not.
+
+\subsection{External validation on a second functional assay}
+To test whether our findings replicate on independent functional data, we evaluated all predictors on the Starita et al.\ (2018) homology-directed repair (HDR) assay for \gene{BRCA1}---a second functional assay that uses a different mechanism (HDR reporter fluorescence) in a different laboratory. We binarized the continuous HDR scores via two-component Gaussian mixture modeling (non-functional fraction 0.21) and evaluated on 635 held-out variants and 288 VUS overlapping our cohort. Two observations follow, and the second is cautionary. First, every predictor is only weakly informative on this assay: AUROC ranges from 0.60 to 0.68 (versus $\sim$0.79 on SGE), and rank correlations with the continuous HDR score are near zero ($|\rho|\leq 0.15$ for all predictors). Second, the SGE ranking does not cleanly replicate. ESM-2---the only predictor independent of clinical databases---does lead on both the full set (0.677) and VUS (0.676); but on VUS a classical tool, CADD (0.628), outperforms both AlphaMissense (0.616) and the meta-classifier (0.600), while REVEL trails at chance level (0.544). The second assay therefore reinforces the paper's central cautionary message---all predictors weaken sharply on independent functional ground truth, especially on VUS---but it does \emph{not} robustly confirm a deep-learning advantage over classical tools beyond ESM-2. The discrepancy between the two assays (SGE cell fitness versus HDR reporter) further indicates that any single functional readout is an imperfect proxy for pathogenicity and that predictor rankings can be assay-dependent.
+
+\subsection{Intermediate-class sensitivity}
+The primary SGE metric excludes intermediate-class variants, focusing on the clearest LOF versus FUNC distinction. When intermediate variants are folded into the loss-of-function category (increasing the positive prevalence from 0.165 to 0.238 on 1{,}927 held-out variants), all predictors weaken but preserve their relative ranking. The meta-classifier achieves AUROC 0.815 and AUPRC 0.609; AlphaMissense 0.827 and 0.649; REVEL 0.791 and 0.594; and CADD 0.752 and 0.483 (Table~\ref{tab:intermediate}). The 10--15 point drop in AUROC reflects the inclusion of genuinely ambiguous boundary cases. AlphaMissense remains the strongest single predictor under this more inclusive metric, though the gap narrows.
+
+\begin{table}[t]
+\centering\small
+\caption{AUROC and AUPRC against SGE when intermediate-class variants are folded into loss-of-function (1{,}927 held-out variants, prevalence 0.238). All predictors weaken relative to the binary LOF/FUNC metric but preserve their ranking.}
+\label{tab:intermediate}
+\begin{tabular}{lcc}
+\toprule
+Predictor & AUROC & AUPRC \\
+\midrule
+AlphaMissense & 0.827 & 0.649 \\
+Meta-classifier (11-feat) & 0.815 & 0.609 \\
+REVEL & 0.791 & 0.594 \\
+CADD & 0.752 & 0.483 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_auroc_subsets.pdf}
+\caption{Leakage-free AUROC against SGE functional truth for each predictor across three subsets: all held-out variants, VUS, and a hard subset where CADD and PolyPhen-2 disagree. PolyPhen-2 falls below chance on the hard subset, whereas the meta-classifier and the deep-learning predictors remain informative.}
+\label{fig:subsets}
+\end{figure}
+
+\subsection{Feature ablation}
+A leakage-free cumulative ablation of the meta-classifier confirms which features matter. Starting from the seven classical and frequency features (held-out AUROC 0.842; VUS 0.704), adding conservation changed nothing (0.840; 0.703); adding the ESM-2 score raised performance to 0.861 (VUS 0.760); and adding AlphaMissense gave the final 0.880 (VUS 0.785). The gains are driven entirely by the two contemporary predictors, not by conservation or by ensembling additional classical scores.
+
+\subsection{VUS reclassification output}
+Applying the final eleven-feature model to all 1{,}904 VUS yielded the tier distribution in Table~\ref{tab:tiers}: 944 variants received confident calls ($\hat{p}\geq 0.90$ or $\hat{p}\leq 0.10$), while 219 remained in the uncertain band. The model is well calibrated against ClinVar labels (Figure~\ref{fig:calib}), but it is miscalibrated against the functional assay: it systematically over-estimates pathogenicity (Brier 0.211 versus SGE, compared with 0.027 versus ClinVar; variants it scores near 0.93 are loss-of-function only 62\% of the time). This reflects the higher pathogenic prevalence of the ClinVar training set ($\sim$45\%) than of the functional set ($\sim$17\%). All predictors are similarly miscalibrated against SGE (Figure~\ref{fig:calib_comp}), with AlphaMissense achieving the best functional Brier score (0.168), followed by the meta-classifier (0.211), CADD (0.239), and REVEL (0.307). The released probabilities should therefore be read as ranks, not absolute risks, and only 300 of these VUS carry any functional evidence; they are research-prioritization scores, not clinical classifications (Section~\ref{sec:lim}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/fig4_calibration.pdf}
+\caption{Top: reliability diagram for the final eleven-feature model against ClinVar labels (out-of-fold, Brier $=0.027$); the model is miscalibrated against the functional assay (Brier 0.211, see text). Bottom: distribution of calibrated pathogenicity probabilities for the 1{,}904 VUS; the shaded band marks the uncertain tier.}
+\label{fig:calib}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/fig_calibration_comparison.pdf}
+\caption{Calibration curves for all predictors against SGE functional ground truth on held-out variants. All predictors are miscalibrated relative to the perfect diagonal, with AlphaMissense (Brier 0.168) best calibrated, followed by the meta-classifier (0.211), CADD (0.239), and REVEL (0.307). The miscalibration reflects training on ClinVar's higher pathogenic prevalence.}
+\label{fig:calib_comp}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Reclassification tiers for 1{,}904 \gene{BRCA1} VUS (final eleven-feature model).}
+\label{tab:tiers}
+\begin{tabular}{lr}
+\toprule
+Tier & Count \\
+\midrule
+Likely pathogenic (lean) & 83 \\
+Pathogenic supporting & 137 \\
+Uncertain & 219 \\
+Benign supporting & 604 \\
+Likely benign (lean) & 861 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}\label{sec:disc}
+The central practical message is that the evaluation regime, not merely the model, determines the reported quality of computational variant evidence. A meta-classifier that appears near-perfect under ClinVar cross-validation performs at AUROC 0.88 on held-out variants and 0.79 on VUS when tested against an independent functional assay, once its own training variants are removed. Because VUS are the variants for which predictions are actually consulted, the functional estimate---not the circular one---should inform how much weight computational evidence receives.
+
+A second message concerns which predictors to trust. Contemporary deep-learning predictors outperformed the classical tools on functionally validated VUS, and a single modern predictor was statistically equivalent to an eleven-feature ensemble within a 0.05 AUROC margin; a linear meta-model matched the gradient-boosted one, indicating that model complexity is not the bottleneck. For deployment, this favors adopting strong modern predictors over accumulating and ensembling legacy scores; the marginal benefit of ensembling must be weighed against its added complexity and maintenance cost.
+
+Permutation importance analysis reveals which features drive the meta-classifier. CADD (importance 0.092) and AlphaMissense (0.055) contribute most, followed by PolyPhen-2 (0.013) and gnomAD popmax AF (0.010). REVEL and ESM-2, despite performing well individually, contribute minimal additional information once CADD and AlphaMissense are present (importances 0.001 and 0.001 respectively), and phastCons and gnomAD homozygote counts contribute nothing beyond the other features. This explains why ensembling adds little: the strongest predictors already capture most of the signal, and weaker or redundant features provide no marginal benefit. It also identifies CADD and AlphaMissense as the dominant contributors, suggesting that a simplified model built on them would capture most of the meta-classifier's signal, although we did not test this directly.
+
+Calibration and abstention are the components most relevant to clinical use: after appropriate local calibration---which we did not perform, and which our results show is needed because the model is miscalibrated against the functional assay---a probability could be mapped to ACMG supporting evidence, and an explicit uncertain tier prevents overcommitment on genuinely ambiguous variants.
+
+The disagreement analysis has an operational implication. Because the weakest classical predictor degraded to chance on hard, discordant variants, interpretation workflows should treat predictor discordance as a signal to down-weight computational evidence or to seek orthogonal data, rather than defaulting to any single tool.
+
+A critical finding concerns the circularity embedded in the training labels themselves. ClinVar benign classifications frequently invoke gnomAD population frequency as evidence (BA1/BS1 criteria under ACMG/AMP guidelines), yet we train on gnomAD frequency features to predict those same labels. This creates a feedback loop that inflates cross-validated performance: the model learns to predict labels that were partially derived from its own input features. The functional evaluation breaks this loop because SGE measurements are independent of population databases. This type of label-feature circularity is pervasive across variant-effect prediction and explains why ClinVar-based benchmarks systematically overstate real-world performance. Future work should prioritize orthogonal validation sets---multiplexed assays, prospective clinical outcomes, or expert-panel reclassifications---over circular self-consistency metrics.
+
+In terms of scalability and generalization, the pipeline relies entirely on public APIs and downloadable resources and is organized as independent, inspectable stages; the same design transfers to any gene with an available multiplexed functional assay, subject to the caveats below.
+
+\section{Limitations}\label{sec:lim}
+This study examines a single gene, \gene{BRCA1}; its conclusions may not transfer to genes with different functional architectures or assays and should be regarded as gene-specific until replicated. The high-confidence training set is small (359 variants), which constrains model complexity and widens the confidence intervals reported throughout.
+
+Several threats to the independence of our evaluation deserve emphasis. First, the SGE ground truth is independent of ClinVar \emph{labels} but not of the \emph{predictors}: REVEL was explicitly trained on ClinVar variants (Ioannidis et al., 2016), creating unavoidable type-2 circularity; AlphaMissense was trained on gnomAD population frequencies (Cheng et al., 2023), and 1{,}988 of our cohort variants (31\%) appear in gnomAD, introducing partial circularity; CADD and the classical tools (SIFT, PolyPhen-2) likewise incorporate training data that overlaps the ClinVar-derived label set. Only ESM-2, trained purely on evolutionary protein sequences without task-specific supervision, is guaranteed independent of clinical variant databases. Second, the ClinGen \gene{BRCA1} expert panel incorporates functional data, including SGE, when classifying variants, so some training labels may be partly informed by the same assay we use as ground truth, weakening the claimed orthogonality. Third, SGE covers functionally critical exons (the RING and BRCT regions), so both the evaluable set and the validated VUS are functionally enriched rather than gene-wide representative. The VUS with functional data differ sharply from those without (median AlphaMissense 0.40 versus 0.11, $p<10^{-60}$; median model probability 0.55 versus 0.09): the validated variants are boundary, functionally consequential cases, whereas the majority of released predictions fall in a benign-skewed region of feature space where the model is untested, so those probabilities are extrapolation. Fourth, ClinVar benign classifications frequently invoke gnomAD population frequency (the BA1/BS1 criteria), so training on frequency features to predict ClinVar labels is itself partly circular and inflates the near-perfect cross-validation AUROC.
+
+Our binary metric excludes intermediate-class variants; folding them into loss-of-function lowers all AUROCs (the meta-classifier from 0.880 to 0.815 and AlphaMissense from 0.887 to 0.827 on the held-out set), so the primary figures omit the hardest cases. Coordinate mapping via the REVEL dual-coordinate table restricted the evaluable set to positions represented in that resource. We did not include BayesDel, substituting AlphaMissense, which was the strongest single predictor observed. The population-maximum allele frequency was computed from population subgroups rather than from a filtering-allele-frequency estimator. Finally, the pipeline queries live public databases (gnomAD, Ensembl VEP, UCSC), whose contents change over time; exact reproduction requires the frozen feature matrix we release.
+
+\section{Future Work}\label{sec:future}
+Several extensions follow directly. The pipeline can be applied to additional clinically important genes with multiplexed functional data, such as \gene{TP53}, \gene{PTEN}, and \gene{MSH2}, to test generalization. The functional ground truth can be broadened by incorporating additional assays and by modeling the intermediate class explicitly rather than discarding it. Feature integration could add splicing-aware predictors for variants near exon boundaries. Prospective comparison against ClinGen expert-panel reclassifications would test whether model-prioritized VUS are subsequently resolved in the predicted direction. Finally, richer uncertainty quantification---beyond a single calibrated probability---could better express confidence on the variants that remain in the uncertain tier.
+
+\section{Conclusion}\label{sec:conc}
+We evaluated computational predictors for \gene{BRCA1} missense VUS against two orthogonal functional assays and found that conventional ClinVar-based evaluation substantially overstates performance. On functionally validated variants, and especially on VUS, deep-learning predictors outperformed classical tools under saturation genome editing---though this advantage narrowed to ESM-2 alone on the independent HDR assay---while ensembling added no benefit beyond the best single predictor. No predictor was robustly reliable on VUS across both assays. We release calibrated, abstention-aware probabilities for 1{,}904 VUS as prioritization scores. The results support functional grounding and leakage-free, multi-assay evaluation, rather than circular self-consistency, as the priority for weighing computational evidence in variant interpretation.
+
+\section*{Data and code availability}
+\small
+All analysis code and the frozen feature matrix that reproduces every number and figure are available at [TODO: repository URL]. Public data were accessed at the versions stated in Section~\ref{sec:setup} (ClinVar 2026-07-20; gnomAD v4; CADD v1.7; REVEL v1.3; AlphaMissense hg38; UCSC 100-way phyloP/phastCons), together with the Findlay et al.\ (2018) supplementary functional scores.
+\normalsize
+
+\section*{References}
+\small
+\begin{list}{}{\setlength{\leftmargin}{1em}\setlength{\itemindent}{-1em}\setlength{\itemsep}{2pt}}
+\item Adzhubei, I.\,A., Schmidt, S., Peshkin, L., Ramensky, V.\,E., Gerasimova, A., Bork, P., Kondrashov, A.\,S., and Sunyaev, S.\,R.\ (2010). A method and server for predicting damaging missense mutations. \emph{Nature Methods}, 7(4), 248--249. \textsc{doi}:10.1038/nmeth0410-248.
+\item Chen, S., et al.\ (2024). A genomic mutational constraint map using variation in 76{,}156 human genomes. \emph{Nature}, 625(7993), 92--100. \textsc{doi}:10.1038/s41586-023-06045-0.
+\item Cheng, J., et al.\ (2023). Accurate proteome-wide missense variant effect prediction with AlphaMissense. \emph{Science}, 381(6664), eadg7492. \textsc{doi}:10.1126/science.adg7492.
+\item Findlay, G.\,M., et al.\ (2018). Accurate classification of BRCA1 variants with saturation genome editing. \emph{Nature}, 562(7726), 217--222. \textsc{doi}:10.1038/s41586-018-0461-z.
+\item Grimm, D.\,G., et al.\ (2015). The evaluation of tools used to predict the impact of missense variants is hindered by two types of circularity. \emph{Human Mutation}, 36(5), 513--523. \textsc{doi}:10.1002/humu.22768.
+\item Ioannidis, N.\,M., et al.\ (2016). REVEL: an ensemble method for predicting the pathogenicity of rare missense variants. \emph{American Journal of Human Genetics}, 99(4), 877--885. \textsc{doi}:10.1016/j.ajhg.2016.08.016.
+\item Kircher, M., Witten, D.\,M., Jain, P., O'Roak, B.\,J., Cooper, G.\,M., and Shendure, J.\ (2014). A general framework for estimating the relative pathogenicity of human genetic variants. \emph{Nature Genetics}, 46(3), 310--315. \textsc{doi}:10.1038/ng.2892.
+\item Landrum, M.\,J., et al.\ (2018). ClinVar: improving access to variant interpretations and supporting evidence. \emph{Nucleic Acids Research}, 46(D1), D1062--D1067. \textsc{doi}:10.1093/nar/gkx1153.
+\item Lin, Z., et al.\ (2023). Evolutionary-scale prediction of atomic-level protein structure with a language model. \emph{Science}, 379(6637), 1123--1130. \textsc{doi}:10.1126/science.ade2574.
+\item McLaren, W., et al.\ (2016). The Ensembl Variant Effect Predictor. \emph{Genome Biology}, 17, 122. \textsc{doi}:10.1186/s13059-016-0974-4.
+\item Morales, J., et al.\ (2022). A joint NCBI and EMBL-EBI transcript set for clinical genomics and research (MANE). \emph{Nature}, 604(7905), 310--315. \textsc{doi}:10.1038/s41586-022-04558-8.
+\item Ng, P.\,C., and Henikoff, S.\ (2003). SIFT: predicting amino acid changes that affect protein function. \emph{Nucleic Acids Research}, 31(13), 3812--3814. \textsc{doi}:10.1093/nar/gkg509.
+\item Rehm, H.\,L., Berg, J.\,S., Brooks, L.\,D., Bustamante, C.\,D., Evans, J.\,P., Landrum, M.\,J., Ledbetter, D.\,H., Maglott, D.\,R., Martin, C.\,L., Nussbaum, R.\,L., Plon, S.\,E., Ramos, E.\,M., Sherry, S.\,T., and Watson, M.\,S.\ (2015). ClinGen---the Clinical Genome Resource. \emph{New England Journal of Medicine}, 372(23), 2235--2242. \textsc{doi}:10.1056/NEJMsr1406261.
+\item Pedregosa, F., et al.\ (2011). Scikit-learn: machine learning in Python. \emph{Journal of Machine Learning Research}, 12, 2825--2830.
+\item Pejaver, V., et al.\ (2022). Calibration of computational tools for missense variant pathogenicity classification and ClinGen recommendations for PP3/BP4 criteria. \emph{American Journal of Human Genetics}, 109(12), 2163--2177. \textsc{doi}:10.1016/j.ajhg.2022.10.013.
+\item Rentzsch, P., Witten, D., Cooper, G.\,M., Shendure, J., and Kircher, M.\ (2019). CADD: predicting the deleteriousness of variants throughout the human genome. \emph{Nucleic Acids Research}, 47(D1), D886--D894. \textsc{doi}:10.1093/nar/gky1016.
+\item Richards, S., et al.\ (2015). Standards and guidelines for the interpretation of sequence variants: a joint consensus recommendation of the American College of Medical Genetics and Genomics and the Association for Molecular Pathology. \emph{Genetics in Medicine}, 17(5), 405--424. \textsc{doi}:10.1038/gim.2015.30.
+\item Starita, L.\,M., et al.\ (2018). A multiplex homology-directed repair assay reveals the impact of more than 1{,}000 BRCA1 missense substitution variants on protein function. \emph{American Journal of Human Genetics}, 103(4), 498--508. \textsc{doi}:10.1016/j.ajhg.2018.07.016.
+\end{list}
+
+\end{document}

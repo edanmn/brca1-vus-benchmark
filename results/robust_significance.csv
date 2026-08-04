@@ -1,0 +1,6 @@
+A,B,dAUROC,ci95_lo,ci95_hi,sig
+AlphaMissense,meta,0.013,-0.023,0.051,no
+AlphaMissense,REVEL,0.108,0.038,0.183,yes
+AlphaMissense,CADD,0.1,0.034,0.165,yes
+ESM-2,REVEL,0.104,0.023,0.189,yes
+Meta,REVEL,0.095,0.026,0.173,yes

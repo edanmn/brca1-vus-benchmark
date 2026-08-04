@@ -1,0 +1,35 @@
+# Environments
+.venv/
+__pycache__/
+*.pyc
+
+# Node (docx build helper)
+docs/node_modules/
+
+# OS
+.DS_Store
+
+# Large raw downloads (regenerate with src/01_parse_clinvar.py and friends)
+data/raw/clinvar.vcf.gz
+data/raw/clinvar.vcf.gz.tbi
+data/raw/gnomad_test.json
+data/raw/pmc_pkg.tar.gz
+whole_genome_SNVs.tsv.gz.tbi
+
+# Third-party / unrelated documents
+How to Do Computational Genetics Research Using ClinVar and gnomAD.pdf
+High_School_Scholars_Submission_Template.docx
+amia_hssp_submission_final.pdf
+
+# LaTeX build artifacts
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.bbl
+docs/*.blg
+
+# Internal session notes (not for publication)
+CLAUDE.md
+COMPLETE_IMPROVEMENTS_REPORT.md
+PAPER_CHANGES_SUMMARY.md
+docs/geneticspaper.pdf
