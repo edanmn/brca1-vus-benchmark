@@ -2,8 +2,9 @@
 
 Analysis code and processed data for a study evaluating seven computational variant-effect
 predictors and a calibrated gradient-boosted meta-classifier for reclassifying **BRCA1 missense
-variants of uncertain significance (VUS)**, benchmarked against **two independent multiplexed
-functional assays** rather than against the clinical databases that trained them.
+variants of uncertain significance (VUS)**, benchmarked against **two multiplexed functional
+assays** rather than against the clinical databases that trained them. Both assays are
+independent of ClinVar and of the predictors, though not fully of each other — see Limitations.
 
 Author: Rishik Kondadadi, Eastview High School, Apple Valley, MN, USA.
 Submitted to the AMIA High School Scholars Symposium.
@@ -43,7 +44,7 @@ All public. Most are queried live; versions are pinned in the manuscript.
 | ESM-2 650M | zero-shot log-likelihood ratio over BRCA1 (UniProt P38398) | local torch |
 | AlphaMissense hg38 | am_pathogenicity | download + tabix |
 | Findlay et al. 2018 SGE | primary functional ground truth (cell fitness) | dms-view mirror |
-| Starita et al. 2018 HDR | independent second assay (DNA-repair reporter) | MaveDB `urn:mavedb:00000081-a-2` |
+| Starita et al. 2018 HDR | second assay, different endpoint (DNA-repair reporter) | MaveDB `urn:mavedb:00000081-a-2` |
 
 ## Repository layout
 
@@ -94,9 +95,11 @@ depend on external services and may drift as those databases are updated.
 Stated in full in the manuscript, and deliberately not softened here: this is a single-gene,
 confirmatory study; the functionally validated subset is enriched and not representative of the
 1,904 released predictions (most are extrapolation); predictors' own training data overlap the
-evaluation set (type-2 circularity); gnomAD frequencies feed both features and ClinVar labels;
-the ClinGen BRCA1 panel already uses SGE evidence; and excluding intermediate-function variants
-inflates AUROC.
+evaluation set (type-1 circularity), and the single-gene design means every predictor has seen other
+BRCA1 variants in training (type-2); gnomAD frequencies feed both features and ClinVar labels;
+the ClinGen BRCA1 panel already uses SGE evidence; excluding intermediate-function variants
+inflates AUROC; and the two functional assays share two authors and a department, so they are
+not an arms-length replication of each other.
 
 ## License
 

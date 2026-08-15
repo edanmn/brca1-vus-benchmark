@@ -76,7 +76,11 @@ predictors = {
     "Meta-classifier": val["meta"].to_numpy(),
     "AlphaMissense": val["alphamissense"].to_numpy(),
     "REVEL": val["revel_score"].to_numpy(),
-    "CADD (scaled)": val["cadd_phred"].to_numpy() / 40.0,  # scale to [0,1]
+    # CADD PHRED is not a probability. Rescaling by /40 is an arbitrary device
+    # purely to place it on a [0,1] axis; PHRED reaches 50 here, so we must clip
+    # or brier_score_loss is fed values >1. Its Brier is NOT comparable to the
+    # genuinely probabilistic scores and is reported only as a rough reference.
+    "CADD (rescaled)": np.clip(val["cadd_phred"].to_numpy() / 40.0, 0, 1),
 }
 
 try:
@@ -87,7 +91,7 @@ try:
     fig, ax = plt.subplots(figsize=(8, 7))
 
     colors = {'Meta-classifier': '#d62728', 'AlphaMissense': '#1f77b4',
-              'REVEL': '#ff7f0e', 'CADD (scaled)': '#2ca02c'}
+              'REVEL': '#ff7f0e', 'CADD (rescaled)': '#2ca02c'}
 
     for name, scores in predictors.items():
         mask = ~np.isnan(scores)

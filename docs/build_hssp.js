@@ -7,7 +7,7 @@ const {
 
 const FONT = "Times New Roman";
 const S = 22;   // 11pt body to fit one page
-const DIR = "/Users/ravik/Desktop/Insta Projects/Genetics Project/docs";
+const DIR = __dirname;   // resolve relative to this script, so the build survives folder renames
 
 // ---- run helpers ----
 const r = (t, o = {}) => new TextRun({ text: t, font: FONT, size: S, ...o });
@@ -66,7 +66,7 @@ const methods = new Paragraph({
     sup("4"), r("), and AlphaMissense"), sup("5"),
     r(". A gradient-boosted meta-classifier with probability calibration was trained on 359 high-confidence (≥2-star) pathogenic/benign labels. "),
     italLabel("Ground truth. "),
-    r("Predictions were validated against two independent multiplexed functional assays—saturation genome editing"),
+    r("Predictions were validated against two multiplexed functional assays—saturation genome editing"),
     sup("6"),
     r(" and homology-directed repair"),
     sup("7"),
@@ -78,7 +78,7 @@ const methods = new Paragraph({
 
 // ---- results ----
 const results = section("Results", [
-  r("Under conventional ClinVar cross-validation the meta-classifier reached AUROC 0.994, exceeding every individual tool—but this collapsed on the independent functional assays (Figure 1, Table 1). Against saturation editing, leakage-free AUROC fell to 0.880 overall and 0.785 on VUS. The deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) significantly outperformed classical tools such as REVEL (0.690; AUROC gain 0.11, 95% CI 0.04–0.18), whereas ensembling gave no benefit (AlphaMissense statistically equivalent to the meta-classifier; TOST, 0.05 margin). On a second, mechanistically different assay all predictors were only weakly informative (AUROC 0.60–0.68) and only ESM-2 replicated its lead; a classical tool, CADD, outperformed AlphaMissense on VUS. All predictors were miscalibrated against functional truth."),
+  r("Under conventional ClinVar cross-validation the meta-classifier reached AUROC 0.994, exceeding every individual tool—but this collapsed on the independent functional assays (Figure 1, Table 1). Against saturation editing, leakage-free AUROC fell to 0.880 overall and 0.785 on VUS. The deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) significantly outperformed classical tools such as REVEL (0.690; AUROC gain 0.11, 95% CI 0.04–0.18), whereas ensembling gave no benefit (AlphaMissense statistically equivalent to the meta-classifier; TOST, 0.05 margin). On a second, mechanistically different assay all predictors were only weakly informative (AUROC 0.60–0.68); the sole ordering the data could resolve was ESM-2 over REVEL (gain 0.13, 95% CI 0.04–0.23 on VUS), with the remaining differences within noise, so the deep-learning advantage neither replicated nor reversed. All predictors were miscalibrated against functional truth."),
 ]);
 
 // ---- discussion ----
@@ -98,7 +98,7 @@ const figCaption = new Paragraph({
   alignment: AlignmentType.JUSTIFIED, spacing: { after: 90 },
   children: [
     new TextRun({ text: "Figure 1. ", font: FONT, size: 22, bold: true }),
-    new TextRun({ text: "Leakage-free AUROC against saturation-genome-editing functional truth for each predictor across three subsets (all held-out variants, VUS, and a hard subset where CADD and PolyPhen-2 disagree). Accuracy is far below the circular ClinVar benchmark, and PolyPhen-2 falls below chance on hard variants while deep-learning predictors and the meta-classifier remain informative.", font: FONT, size: 22 }),
+    new TextRun({ text: "Leakage-free AUROC against saturation-genome-editing functional truth across three subsets (all held-out variants, VUS, and a hard subset where CADD and PolyPhen-2 disagree). Accuracy is far below the circular ClinVar benchmark. On the hard subset the deep-learning predictors, meta-classifier and REVEL stay informative; CADD and PolyPhen-2 define it, so their bars there are confounded.", font: FONT, size: 22 }),
   ],
 });
 

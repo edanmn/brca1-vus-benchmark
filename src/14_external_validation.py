@@ -2,9 +2,12 @@
 14_external_validation.py
 EXTERNAL validation on a second, independent BRCA1 functional assay:
 Starita et al. homology-directed-repair (HDR) fluorescence scores
-(MaveDB urn:mavedb:00000081-a-2). This assay uses a different mechanism
-(HDR reporter) than Findlay saturation genome editing (cell fitness), and a
-different laboratory -- so it is independent of both ClinVar and the SGE set.
+(MaveDB urn:mavedb:00000081-a-2). This assay measures a different molecular
+endpoint (HDR reporter) than Findlay saturation genome editing (cell fitness),
+so it is independent of ClinVar and of the predictors. NOTE: it is *not* an
+arms-length replication -- the Findlay and Starita studies share two authors
+(L. M. Starita, J. Shendure) and the same department, so correlated error
+between the two assays is possible. See the Limitations section of the paper.
 
 Join is by protein change (position + wild-type/mutant amino acid), using the
 VEP-derived protein annotations, so no genomic-coordinate mapping is needed.
