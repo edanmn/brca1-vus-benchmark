@@ -290,7 +290,7 @@ CADD & 0.752 & 0.483 \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig3_auroc_subsets.pdf}
-\caption{Leakage-free AUROC against SGE functional truth for each predictor across three subsets: all held-out variants, VUS, and a hard subset where CADD and PolyPhen-2 disagree. The meta-classifier, the deep-learning predictors, and REVEL remain informative on the hard subset. CADD and PolyPhen-2 define that subset, so their bars there are confounded by conditioning and are not comparable to the others (Section~\ref{sec:hard}).}
+\caption{Leakage-free AUROC against SGE functional truth across three subsets: all held-out variants, VUS, and a hard subset where CADD and PolyPhen-2 disagree. Shown are the meta-classifier and the five individual predictors that differentiate the comparison; SIFT and phyloP100 are omitted for legibility and are reported in Table~\ref{tab:big}. The meta-classifier, the deep-learning predictors, and REVEL remain informative on the hard subset. CADD and PolyPhen-2 define that subset, so their bars there are confounded by conditioning and are not comparable to the others (Section~\ref{sec:hard}).}
 \label{fig:subsets}
 \end{figure}
 
@@ -303,7 +303,7 @@ Applying the final eleven-feature model to all 1{,}904 VUS yielded the tier dist
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.9\columnwidth]{figures/fig4_calibration.pdf}
-\caption{Top: reliability diagram for the final eleven-feature model against ClinVar labels (out-of-fold, Brier $=0.027$); the model is miscalibrated against the functional assay (Brier 0.211, see text). Bottom: distribution of calibrated pathogenicity probabilities for the 1{,}904 VUS; the shaded band marks the uncertain tier.}
+\caption{(A) Reliability diagram for the final eleven-feature model against ClinVar labels (out-of-fold, Brier $=0.027$); the model is miscalibrated against the functional assay (Brier 0.211, see text). (B) Distribution of calibrated pathogenicity probabilities for the 1{,}904 VUS, with bars colored by abstention tier---benign-leaning, uncertain, and pathogenic-leaning.}
 \label{fig:calib}
 \end{figure}
 
@@ -334,7 +334,7 @@ Likely benign (lean) & 861 \\
 \section{Discussion}\label{sec:disc}
 The central practical message is that the evaluation regime, not merely the model, determines the reported quality of computational variant evidence. A meta-classifier that appears near-perfect under ClinVar cross-validation performs at AUROC 0.88 on held-out variants and 0.79 on VUS when tested against an independent functional assay, once its own training variants are removed. Because VUS are the variants for which predictions are actually consulted, the functional estimate---not the circular one---should inform how much weight computational evidence receives.
 
-A second message concerns which predictors to trust. Contemporary deep-learning predictors outperformed the classical tools on functionally validated VUS, and a single modern predictor was statistically equivalent to an eleven-feature ensemble within a 0.05 AUROC margin; a linear meta-model performed comparably to the gradient-boosted one, suggesting that model complexity is not the bottleneck---though we did not test that comparison formally, so it is an observation rather than a demonstrated equivalence. For deployment, this favors adopting strong modern predictors over accumulating and ensembling legacy scores; the marginal benefit of ensembling must be weighed against its added complexity and maintenance cost.
+A second message concerns which predictors to trust, and it must be stated with the second assay in view. Contemporary deep-learning predictors outperformed the classical tools on SGE-validated VUS---but that ordering did not survive on HDR, where only ESM-2's margin over REVEL was statistically resolvable (Section~\ref{sec:external}). The evidence therefore supports preferring modern predictors on the strength of one assay, not two. Within the SGE analysis, a single modern predictor was statistically equivalent to an eleven-feature ensemble within a 0.05 AUROC margin; a linear meta-model performed comparably to the gradient-boosted one, suggesting that model complexity is not the bottleneck---though we did not test that comparison formally, so it is an observation rather than a demonstrated equivalence. For deployment, this favors adopting strong modern predictors over accumulating and ensembling legacy scores; the marginal benefit of ensembling must be weighed against its added complexity and maintenance cost.
 
 Permutation importance indicates which features the fitted meta-classifier relies on (Figure~\ref{fig:featimp}). CADD (importance 0.092) and AlphaMissense (0.055) dominate, followed by PolyPhen-2 (0.013) and gnomAD popmax AF (0.010); REVEL and ESM-2 register almost nothing (0.001 each), and phastCons and gnomAD homozygote counts register zero. Two caveats bound how far this can be read. First, the importances are computed in-sample, on the 359 training variants and on the uncalibrated base estimator, so they describe what the fitted model leans on rather than what generalizes; with a training set this small they should be treated as indicative, not definitive. Second, permutation importance is computed with all other features present, so it measures \emph{marginal} contribution and is deflated by collinearity---a feature that is individually strong but redundant given another will score near zero.
 
@@ -345,7 +345,7 @@ Read with those caveats, the analysis still explains why ensembling adds little:
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.95\columnwidth]{figures/fig_feature_importance.pdf}
-\caption{Permutation feature importance for the eleven-feature meta-classifier. CADD and AlphaMissense dominate; REVEL and ESM-2 add almost nothing once those two are present, and phastCons and gnomAD homozygote counts add nothing at all.}
+\caption{Permutation feature importance for the eleven-feature meta-classifier (mean $\pm$ SD over ten permutation repeats). CADD and AlphaMissense dominate. Importances are \emph{marginal} and computed in-sample on the 359 training variants, so a feature that is individually informative but redundant given another---as ESM-2 is given AlphaMissense---scores near zero; these values indicate what the fitted model leans on, not what generalizes (see text).}
 \label{fig:featimp}
 \end{figure}
 

@@ -146,7 +146,7 @@ def fig1():
     box(2.5, 3.5, 4.0, 1.25, "Circular eval",
         "ClinVar\ncross-validation", GRAY_F, GRAY_E)
     box(7.5, 3.5, 4.0, 1.25, "Non-circular eval",
-        "Findlay SGE\nfunctional truth", GRN_F, GRN_E)
+        "Findlay SGE  +  Starita HDR\nfunctional truth", GRN_F, GRN_E)
     arrow((3.9, 4.85), (2.9, 4.16))
     arrow((6.1, 4.85), (7.1, 4.16))
     arrow((5, 4.80), (5, 2.02))
