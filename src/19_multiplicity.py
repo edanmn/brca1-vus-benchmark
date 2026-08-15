@@ -47,7 +47,7 @@ m = m.merge(am[["pos","ref","alt","alphamissense"]].drop_duplicates(["pos","ref"
             on=["pos","ref","alt"], how="left")
 prot = pd.read_csv(P/"brca1_protein.csv")[["pos","ref","alt","protein_pos","aa_wt","aa_mut"]].dropna()
 prot["protein_pos"] = prot.protein_pos.astype(int)
-m = m.merge(prot, on=["pos","ref","alt"], how="inner")
+m = m.merge(prot, on=["pos","ref","alt"], how="left")   # LEFT: keep all 359 training labels
 
 def prep(df):
     X = df[FULL].copy()
@@ -99,10 +99,17 @@ hj = m.merge(hdr, on=["protein_pos","aa_wt","aa_mut"], how="inner")
 hj = hj[[k not in tk for k in zip(hj.pos, hj.ref, hj.alt)]]
 hj_vus = hj[hj.label == "vus"]
 
-def boot(df, ycol, ca, cb, seed=0):
+def boot(df, ycol, ca, cb, cluster="pos", seed=0):
+    """Cluster bootstrap. `cluster` names the column defining clusters.
+
+    SGE contrasts cluster by GENOMIC position to match script 13 exactly, so
+    the point estimates here reproduce those quoted in the results text. HDR
+    contrasts cluster by PROTEIN position to match script 17, since the HDR
+    join is performed at the level of the protein change.
+    """
     rng = np.random.default_rng(seed)
     y = df[ycol].astype(int).values
-    a, b, pos = df[ca].values, df[cb].values, df.protein_pos.values
+    a, b, pos = df[ca].values, df[cb].values, df[cluster].values
     ok = ~(np.isnan(a) | np.isnan(b))
     y, a, b, pos = y[ok], a[ok], b[ok], pos[ok]
     obs = roc_auc_score(y, a) - roc_auc_score(y, b)
@@ -118,20 +125,20 @@ def boot(df, ycol, ca, cb, seed=0):
            np.percentile(d, PCT[0]), np.percentile(d, PCT[1])
 
 TESTS = [
-    ("SGE VUS", sge_vus, "y",           "alphamissense", "revel_score", "AlphaMissense", "REVEL"),
-    ("SGE VUS", sge_vus, "y",           "alphamissense", "cadd_phred",  "AlphaMissense", "CADD"),
-    ("SGE VUS", sge_vus, "y",           "esm_neg",       "revel_score", "ESM-2",         "REVEL"),
-    ("SGE VUS", sge_vus, "y",           "meta",          "revel_score", "Meta",          "REVEL"),
-    ("HDR VUS", hj_vus,  "hdr_nonfunc", "esm_neg",       "revel_score", "ESM-2",         "REVEL"),
-    ("HDR all", hj,      "hdr_nonfunc", "esm_neg",       "revel_score", "ESM-2",         "REVEL"),
+    ("SGE VUS", sge_vus, "y",           "alphamissense", "revel_score", "AlphaMissense", "REVEL", "pos"),
+    ("SGE VUS", sge_vus, "y",           "alphamissense", "cadd_phred",  "AlphaMissense", "CADD",  "pos"),
+    ("SGE VUS", sge_vus, "y",           "esm_neg",       "revel_score", "ESM-2",         "REVEL", "pos"),
+    ("SGE VUS", sge_vus, "y",           "meta",          "revel_score", "Meta",          "REVEL", "pos"),
+    ("HDR VUS", hj_vus,  "hdr_nonfunc", "esm_neg",       "revel_score", "ESM-2",         "REVEL", "protein_pos"),
+    ("HDR all", hj,      "hdr_nonfunc", "esm_neg",       "revel_score", "ESM-2",         "REVEL", "protein_pos"),
 ]
 
 rows = []
 print(f"Bonferroni for {N_TESTS} tests -> alpha'={ALPHA:.4f} "
       f"({100*(1-ALPHA):.2f}% intervals)\n")
 print(f"{'subset':9s} {'contrast':26s} {'d':>7s}  {'95% CI':>18s}  {'corrected CI':>18s}  survives")
-for tag, df, yc, ca, cb, la, lb in TESTS:
-    o, l95, h95, lb_, hb_ = boot(df, yc, ca, cb)
+for tag, df, yc, ca, cb, la, lb, clus in TESTS:
+    o, l95, h95, lb_, hb_ = boot(df, yc, ca, cb, cluster=clus)
     surv = "yes" if (lb_ > 0 or hb_ < 0) else "no"
     rows.append({"subset": tag, "A": la, "B": lb, "n": len(df), "dAUROC": round(o, 3),
                  "ci95_lo": round(l95, 3), "ci95_hi": round(h95, 3),

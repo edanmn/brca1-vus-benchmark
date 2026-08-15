@@ -60,7 +60,7 @@ am = pd.read_csv(P/"alphamissense_brca1.tsv",sep="\t",header=None,comment="#",na
 m = m.merge(am,on=["pos","ref","alt"],how="left")
 prot = pd.read_csv(P/"brca1_protein.csv")[["pos","ref","alt","protein_pos","aa_wt","aa_mut"]].dropna()
 prot["protein_pos"]=prot.protein_pos.astype(int)
-m = m.merge(prot,on=["pos","ref","alt"],how="inner")
+m = m.merge(prot,on=["pos","ref","alt"],how="left")   # LEFT: keep all 359 training labels
 FULL=["revel_score","cadd_phred","polyphen_score","sift_damaging","gnomad_af","gnomad_popmax_af","gnomad_hom","phyloP100","phastCons100","esm_llr","alphamissense"]
 def prep(df):
     X=df[FULL].copy()

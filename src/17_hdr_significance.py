@@ -66,7 +66,7 @@ m = m.merge(am[["pos","ref","alt","alphamissense"]].drop_duplicates(["pos","ref"
             on=["pos","ref","alt"], how="left")
 prot = pd.read_csv(P / "brca1_protein.csv")[["pos","ref","alt","protein_pos","aa_wt","aa_mut"]].dropna()
 prot["protein_pos"] = prot.protein_pos.astype(int)
-m = m.merge(prot, on=["pos","ref","alt"], how="inner")
+m = m.merge(prot, on=["pos","ref","alt"], how="left")   # LEFT: keep all 359 training labels
 
 def prep(df):
     X = df[FULL].copy()

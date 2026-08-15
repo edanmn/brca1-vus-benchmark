@@ -20,7 +20,7 @@ AUROC:
 
 | Predictor | ClinVar CV | SGE all | SGE VUS | HDR VUS |
 |---|---|---|---|---|
-| Meta-classifier | 0.994 | 0.880 | 0.785 | 0.600 |
+| Meta-classifier | 0.994 | 0.880 | 0.785 | 0.594 |
 | AlphaMissense | 0.961 | 0.887 | 0.798 | 0.616 |
 | ESM-2 | 0.954 | 0.848 | 0.794 | 0.676 |
 | REVEL | 0.914 | 0.837 | 0.690 | 0.544 |

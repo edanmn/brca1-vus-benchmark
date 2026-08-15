@@ -47,7 +47,7 @@ m = m.merge(am[["pos","ref","alt","alphamissense"]].drop_duplicates(["pos","ref"
             on=["pos","ref","alt"], how="left")
 prot = pd.read_csv(P/"brca1_protein.csv")[["pos","ref","alt","protein_pos"]].dropna()
 prot["protein_pos"] = prot.protein_pos.astype(int)
-m = m.merge(prot, on=["pos","ref","alt"], how="inner")   # protein position required
+m = m.merge(prot, on=["pos","ref","alt"], how="left")   # LEFT: train on all 359; region subsets filter later
 
 def prep(df):
     X = df[FULL].copy()
