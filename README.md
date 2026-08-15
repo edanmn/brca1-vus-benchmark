@@ -74,8 +74,11 @@ Run in order from the project root:
 12_revised_eval.py           leakage-free evaluation, AUPRC, LR baseline
 13_robust_stats.py           cluster bootstrap, TOST, operating point
 14_external_validation.py    Starita HDR external assay
-15_feature_importance.py     permutation importance
+15_feature_importance.py     permutation importance (in-sample; see caveats)
 16_calibration_curves.py     per-predictor calibration vs SGE
+17_hdr_significance.py       cluster-bootstrap CIs for the HDR comparisons
+18_region_confound.py        is HDR non-replication explained by protein region?
+19_multiplicity.py           Bonferroni check on the headline contrasts
 ```
 
 ## Reproducing
@@ -86,7 +89,7 @@ python3 -m venv .venv
 ./.venv/bin/python src/01_parse_clinvar.py   # then 02, 03, ... in order
 ```
 
-`data/processed/brca1_matrix.csv` is the frozen feature matrix; scripts `10`-`16` reproduce every
+`data/processed/brca1_matrix.csv` is the frozen feature matrix; scripts `10`-`19` reproduce every
 number and figure in the manuscript from it without re-querying the live APIs. Scripts `01`-`09`
 depend on external services and may drift as those databases are updated.
 
