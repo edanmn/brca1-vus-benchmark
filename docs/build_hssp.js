@@ -42,7 +42,7 @@ const abstract = new Paragraph({
   alignment: AlignmentType.JUSTIFIED, spacing: { after: 80, line: 244 },
   children: [
     new TextRun({ text: "Abstract  ", font: FONT, size: S, bold: true }),
-    italLabel("Variants of uncertain significance (VUS) dominate clinical BRCA1 sequencing, yet computational predictors are benchmarked circularly against the databases that trained them. We evaluated seven predictors and a calibrated meta-classifier against two independent functional assays. Near-perfect ClinVar accuracy (AUROC 0.99) collapsed to 0.79 on VUS; deep-learning predictors led under saturation editing but not a second assay, and no tool proved reliably accurate. Functional, leakage-free benchmarking is essential."),
+    italLabel("Variants of uncertain significance (VUS) dominate clinical BRCA1 sequencing, yet computational predictors are benchmarked circularly against the databases that trained them. We evaluated seven predictors and a meta-classifier against two ClinVar-independent functional assays. Near-perfect ClinVar accuracy (AUROC 0.99) collapsed to 0.79 on VUS. AlphaMissense beat classical tools under saturation editing, but no ordering survived a second assay; none proved reliably accurate. Functional, leakage-free benchmarking is essential."),
   ],
 });
 
@@ -78,7 +78,7 @@ const methods = new Paragraph({
 
 // ---- results ----
 const results = section("Results", [
-  r("Under conventional ClinVar cross-validation the meta-classifier reached AUROC 0.994, exceeding every individual tool—but this collapsed on the independent functional assays (Figure 1, Table 1). Against saturation editing, leakage-free AUROC fell to 0.880 overall and 0.785 on VUS. The deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) significantly outperformed classical tools such as REVEL (0.690; AUROC gain 0.11, 95% CI 0.04–0.18), whereas ensembling gave no benefit (AlphaMissense statistically equivalent to the meta-classifier; TOST, 0.05 margin). On a second, mechanistically different assay all predictors were only weakly informative (AUROC 0.60–0.68); no ordering survived correction for multiple comparisons, so the deep-learning advantage neither replicated nor reversed, and a region-matched analysis shows this reflects the assay readout rather than the two assays covering different protein domains. All predictors were miscalibrated against functional truth."),
+  r("Under conventional ClinVar cross-validation the meta-classifier reached AUROC 0.994, exceeding every individual tool—but this collapsed on the independent functional assays (Figure 1, Table 1). Against saturation editing, leakage-free AUROC fell to 0.880 overall and 0.785 on VUS. The deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) outperformed classical tools such as REVEL (0.690; AUROC gain 0.11, 95% CI 0.04–0.18), though only AlphaMissense's margin survived Bonferroni correction for the number of comparisons reported. Ensembling gave no benefit (AlphaMissense statistically equivalent to the meta-classifier; TOST, 0.05 margin). On a second, mechanistically different assay all predictors were only weakly informative (AUROC 0.60–0.68); no ordering survived correction for multiple comparisons, so the deep-learning advantage neither replicated nor reversed, and a region-matched analysis shows this reflects the assay readout rather than the two assays covering different protein domains. All predictors were miscalibrated against functional truth."),
 ]);
 
 // ---- discussion ----
