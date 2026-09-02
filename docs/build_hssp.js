@@ -78,7 +78,7 @@ const methods = new Paragraph({
 
 // ---- results ----
 const results = section("Results", [
-  r("Under conventional ClinVar cross-validation the meta-classifier reached AUROC 0.994, exceeding every individual tool—but this collapsed on the independent functional assays (Figure 1, Table 1). Against saturation editing, leakage-free AUROC fell to 0.880 overall and 0.785 on VUS. The deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) outperformed classical tools such as REVEL (0.690; AUROC gain 0.11, 95% CI 0.04–0.18), though only AlphaMissense's margin survived Bonferroni correction for the number of comparisons reported. Ensembling gave no benefit (AlphaMissense statistically equivalent to the meta-classifier; TOST, 0.05 margin). On a second, mechanistically different assay all predictors were only weakly informative (AUROC 0.60–0.68); no ordering survived correction for multiple comparisons, so the deep-learning advantage neither replicated nor reversed, and a region-matched analysis shows this reflects the assay readout rather than the two assays covering different protein domains. All predictors were miscalibrated against functional truth."),
+  r("Under conventional ClinVar cross-validation the meta-classifier reached AUROC 0.994, exceeding every individual tool—but this collapsed on the independent functional assays (Figure 1, Table 1). Against saturation editing, leakage-free AUROC fell to 0.880 overall and 0.785 on VUS. The deep-learning predictors AlphaMissense (0.798) and ESM-2 (0.794) outperformed classical tools such as REVEL (0.690; AUROC gain 0.11, 95% CI 0.04–0.19), though only AlphaMissense's margin over CADD survived Bonferroni correction, and it was indistinguishable from ESM-2. Ensembling gave no benefit (AlphaMissense statistically equivalent to the meta-classifier; TOST, 0.05 margin). On a second, mechanistically different assay all predictors were only weakly informative (AUROC 0.60–0.68); no ordering survived correction for multiple comparisons, so the deep-learning advantage neither replicated nor reversed, and a region-matched analysis shows this reflects the assay readout rather than the two assays covering different protein domains. All predictors were miscalibrated against functional truth."),
 ]);
 
 // ---- discussion ----
@@ -169,6 +169,13 @@ const refParas = REFS.map((t, i) => new Paragraph({
 const pageBreak = new Paragraph({ children: [new PageBreak()] });
 
 const doc = new Document({
+  // Without these the docx carries LibreOffice's defaults, and the converted
+  // PDF reports Author "Un-named" — which is what an AMIA reviewer's metadata
+  // pane shows on a single-author submission.
+  creator: "Rishik Kondadadi",
+  title: "Functionally Grounded Evaluation of Machine-Learning Predictors "
+       + "for Reclassifying BRCA1 Missense Variants of Uncertain Significance",
+  description: "AMIA High School Scholars Program submission",
   sections: [{
     properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
     children: [
